@@ -79,7 +79,7 @@
 </head>
 <body>
 <main>
-  <h1>영어 말하기 시험 <span class="tag">(1단계 · 버전 2: 진단 표시)</span></h1>
+  <h1>영어 말하기 시험 <span class="tag">(1단계 · 버전 3: 진단 표시·번호 잠금)</span></h1>
   <p class="sub">아이패드가 영어 말을 얼마나 잘 알아듣는지 보는 시험이에요. 이 화면에는 AI가 없어요.</p>
 
   <div class="card">
@@ -236,8 +236,12 @@
     setStatus('');
     var r = state.results[state.i];
     if (r) showResult(r); else $('result').hidden = true;
-    $('prevBtn').disabled = state.i === 0;
-    $('nextBtn').disabled = state.i === SENTENCES.length - 1;
+    updateNav();
+  }
+
+  function updateNav() {
+    $('prevBtn').disabled = state.listening || state.i === 0;
+    $('nextBtn').disabled = state.listening || state.i === SENTENCES.length - 1;
     renderDots();
   }
 
@@ -262,6 +266,7 @@
       b.className = (k === state.i ? 'cur ' : '') + (r ? (r.perfect ? 'perfect' : 'part') : '');
       b.textContent = (k + 1) + (r ? (r.perfect ? ' ✅' : ' △') : '');
       b.setAttribute('aria-label', (k + 1) + '번 문장');
+      b.disabled = state.listening;
       b.addEventListener('click', function () { state.i = k; showSentence(); });
       box.appendChild(b);
     });
@@ -310,13 +315,13 @@
   }
 
   // ---------- 결과 저장(메모리에만) ----------
-  function evaluate(heardText) {
-    var s = SENTENCES[state.i];
+  function evaluate(heardText, idx) {
+    var s = SENTENCES[idx];
     var origTokens = tokenize(s.t);
     var heardTokens = tokenize(heardText);
     var d = diff(origTokens, heardTokens);
     var matched = d.am.filter(Boolean).length;
-    var prev = state.results[state.i];
+    var prev = state.results[idx];
     var r = {
       origTokens: origTokens, heardTokens: heardTokens, am: d.am, bm: d.bm,
       matched: matched, total: origTokens.length,
@@ -324,8 +329,8 @@
       heardText: heardText,
       attempts: (prev ? prev.attempts : 0) + 1
     };
-    state.results[state.i] = r;
-    showResult(r);
+    state.results[idx] = r;
+    if (idx === state.i) showResult(r);
     summarize();
   }
 
@@ -346,6 +351,7 @@
 
   function stopListeningUI() {
     state.listening = false;
+    updateNav();
     var b = $('micBtn');
     b.classList.remove('on');
     b.textContent = '🎤 눌러서 말하기';
@@ -360,6 +366,7 @@
     lastText = '';
     gotError = false;
     userStopped = false;
+    var idx = state.i;
     $('interim').textContent = '';
     var t0 = Date.now();
     var d = { audio: false, sound: false, speech: false, nomatch: false, results: 0, final: false, err: '', marks: [] };
@@ -404,16 +411,18 @@
       $('interim').textContent = '';
       var yn = function (b) { return b ? '예' : '아니오'; };
       var how = d.err ? ('오류 ' + d.err) : (userStopped ? '내가 버튼을 눌러 끝냄' : '자동으로 끝남');
-      var line = (state.i + 1) + '번: ' + secs() + '초 · 마이크 소리 받음 ' + yn(d.audio) + ' · 소리 감지 ' + yn(d.sound) + ' · 말소리 감지 ' + yn(d.speech) + ' · 글자 결과 ' + (d.results ? d.results + '번' : '아니오') + ' · 끝: ' + how + ' → ' + (lastText ? '들린 글자 있음' : '글자 없음');
+      var line = (idx + 1) + '번: ' + secs() + '초 · 마이크 소리 받음 ' + yn(d.audio) + ' · 소리 감지 ' + yn(d.sound) + ' · 말소리 감지 ' + yn(d.speech) + ' · 글자 결과 ' + (d.results ? d.results + '번' : '아니오') + ' · 끝: ' + how + ' → ' + (lastText ? '들린 글자 있음' : '글자 없음');
       state.diagLog.push(line);
       $('diag').textContent = '이번 시도 진단\n' + line.replace(/ · /g, '\n').replace(' → ', '\n→ ');
       summarize();
       if (gotError) return;
       if (!lastText) { setStatus('아무 말도 못 알아들었어요. 다시 눌러서 말해 보세요.', true); return; }
       setStatus('');
-      evaluate(lastText);
+      evaluate(lastText, idx);
     };
 
+    state.listening = true;
+    updateNav();
     try { rec.start(); }
     catch (e) { setStatus('마이크를 시작하지 못했어요: ' + e.message, true); stopListeningUI(); }
   }
