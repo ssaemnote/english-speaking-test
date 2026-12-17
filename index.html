@@ -72,12 +72,14 @@
   select { font: inherit; font-size: 16px; padding: 8px; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
   textarea { width: 100%; min-height: 120px; font: inherit; font-size: 15px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
   .big { font-size: 34px; font-weight: 800; }
+  .diag { font-size: 14px; color: var(--muted); white-space: pre-line; margin: 6px 0 0; background: #f1f5f9; border-radius: 8px; padding: 8px 10px; }
+  .diag:empty { display: none; }
   footer { color: var(--muted); font-size: 13px; padding: 4px 0 28px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>영어 말하기 시험 <span class="tag">(1단계)</span></h1>
+  <h1>영어 말하기 시험 <span class="tag">(1단계 · 버전 2: 진단 표시)</span></h1>
   <p class="sub">아이패드가 영어 말을 얼마나 잘 알아듣는지 보는 시험이에요. 이 화면에는 AI가 없어요.</p>
 
   <div class="card">
@@ -97,6 +99,7 @@
     <button id="micBtn" class="mic" type="button">🎤 눌러서 말하기</button>
     <p id="status" class="status" role="status" aria-live="polite"></p>
     <p id="interim" class="tag"></p>
+    <div id="diag" class="diag" aria-live="polite"></div>
 
     <div id="result" hidden>
       <div id="verdict" class="verdict"></div>
@@ -165,7 +168,8 @@
     { t: 'Because I was tired.',                   kind: '짧은 대답' }
   ];
 
-  var state = { i: 0, results: SENTENCES.map(function () { return null; }), listening: false };
+  var state = { i: 0, results: SENTENCES.map(function () { return null; }), listening: false, diagLog: [] };
+  var userStopped = false;
 
   function $(id) { return document.getElementById(id); }
 
@@ -228,6 +232,7 @@
     $('kind').textContent = s.kind;
     $('sentence').textContent = s.t;
     $('interim').textContent = '';
+    $('diag').textContent = '';
     setStatus('');
     var r = state.results[state.i];
     if (r) showResult(r); else $('result').hidden = true;
@@ -296,6 +301,10 @@
       if (r && !r.perfect) line += '  →  들린 말: ' + (r.heardText || '(없음)');
       lines.push(line);
     });
+    if (state.diagLog.length) {
+      lines.push('--- 진단 기록 (시도마다) ---');
+      state.diagLog.forEach(function (d) { lines.push(d); });
+    }
     $('summaryText').value = lines.join('\n');
     renderDots();
   }
@@ -350,7 +359,12 @@
     if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
     lastText = '';
     gotError = false;
+    userStopped = false;
     $('interim').textContent = '';
+    var t0 = Date.now();
+    var d = { audio: false, sound: false, speech: false, nomatch: false, results: 0, final: false, err: '', marks: [] };
+    function secs() { return ((Date.now() - t0) / 1000).toFixed(1); }
+    function mark(name) { d.marks.push(name + ' ' + secs() + '초'); $('diag').textContent = '진행: ' + d.marks.join(' → '); }
     rec = new SR();
     rec.lang = 'en-US';
     rec.interimResults = true;
@@ -363,7 +377,17 @@
       $('micBtn').textContent = '⏹ 듣는 중… (다 말했으면 누르세요)';
       setStatus('듣고 있어요. 위의 문장을 읽어 보세요.');
     };
+    rec.onaudiostart = function () { d.audio = true; mark('마이크 소리 받기 시작'); };
+    rec.onsoundstart = function () { d.sound = true; mark('소리 감지'); };
+    rec.onspeechstart = function () { d.speech = true; mark('말소리 감지'); };
+    rec.onspeechend = function () { mark('말 끝남'); };
+    rec.onsoundend = function () { mark('소리 끝'); };
+    rec.onaudioend = function () { mark('마이크 닫힘'); };
+    rec.onnomatch = function () { d.nomatch = true; mark('글자로 못 바꿈(nomatch)'); };
     rec.onresult = function (ev) {
+      d.results++;
+      if (ev.results.length && ev.results[ev.results.length - 1].isFinal) d.final = true;
+      mark('글자 결과 도착');
       var text = '';
       for (var k = 0; k < ev.results.length; k++) text += ev.results[k][0].transcript + ' ';
       lastText = text.trim();
@@ -372,11 +396,18 @@
     rec.onerror = function (ev) {
       if (ev.error === 'aborted') return;
       gotError = true;
+      d.err = ev.error;
       setStatus((ERR_MSG[ev.error] || '음성 인식에 문제가 생겼어요.') + ' (오류 코드: ' + ev.error + ')', true);
     };
     rec.onend = function () {
       stopListeningUI();
       $('interim').textContent = '';
+      var yn = function (b) { return b ? '예' : '아니오'; };
+      var how = d.err ? ('오류 ' + d.err) : (userStopped ? '내가 버튼을 눌러 끝냄' : '자동으로 끝남');
+      var line = (state.i + 1) + '번: ' + secs() + '초 · 마이크 소리 받음 ' + yn(d.audio) + ' · 소리 감지 ' + yn(d.sound) + ' · 말소리 감지 ' + yn(d.speech) + ' · 글자 결과 ' + (d.results ? d.results + '번' : '아니오') + ' · 끝: ' + how + ' → ' + (lastText ? '들린 글자 있음' : '글자 없음');
+      state.diagLog.push(line);
+      $('diag').textContent = '이번 시도 진단\n' + line.replace(/ · /g, '\n').replace(' → ', '\n→ ');
+      summarize();
       if (gotError) return;
       if (!lastText) { setStatus('아무 말도 못 알아들었어요. 다시 눌러서 말해 보세요.', true); return; }
       setStatus('');
@@ -388,7 +419,7 @@
   }
 
   $('micBtn').addEventListener('click', function () {
-    if (state.listening && rec) { try { rec.stop(); } catch (e) {} return; }
+    if (state.listening && rec) { userStopped = true; try { rec.stop(); } catch (e) {} return; }
     startListening();
   });
 
@@ -477,6 +508,8 @@
 
   $('resetBtn').addEventListener('click', function () {
     state.results = SENTENCES.map(function () { return null; });
+    state.diagLog = [];
+    $('diag').textContent = '';
     state.i = 0;
     showSentence();
     summarize();
