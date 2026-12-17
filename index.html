@@ -47,8 +47,9 @@
     touch-action: manipulation;
   }
   button.secondary { background: #e5e7eb; color: var(--ink); }
-  button.mic { width: 100%; min-height: 64px; font-size: 20px; }
-  button.mic.on { background: #dc2626; }
+  button.mic { width: 100%; min-height: 72px; font-size: 20px; }
+  button.mic.starting { background: #d97706; }
+  button.mic.ready { background: #16a34a; }
   button:disabled { opacity: .45; }
   .tag { font-size: 14px; color: var(--muted); }
   .sentence { font-size: 28px; font-weight: 700; margin: 6px 0 14px; line-height: 1.35; }
@@ -69,8 +70,11 @@
   .dots button.cur { border-color: var(--accent); }
   .dots button.perfect { background: var(--ok-bg); }
   .dots button.part { background: var(--extra-bg); }
-  select { font: inherit; font-size: 16px; padding: 8px; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); }
-  textarea { width: 100%; min-height: 120px; font: inherit; font-size: 15px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+  .dots button.fail { background: var(--miss-bg); }
+  select { font: inherit; font-size: 16px; padding: 8px; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  .setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+  .setrow label { min-width: 190px; font-weight: 600; font-size: 16px; }
+  textarea { width: 100%; min-height: 140px; font: inherit; font-size: 14px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
   .big { font-size: 34px; font-weight: 800; }
   .diag { font-size: 14px; color: var(--muted); white-space: pre-line; margin: 6px 0 0; background: #f1f5f9; border-radius: 8px; padding: 8px 10px; }
   .diag:empty { display: none; }
@@ -79,12 +83,40 @@
 </head>
 <body>
 <main>
-  <h1>영어 말하기 시험 <span class="tag">(1단계 · 버전 3: 진단 표시·번호 잠금)</span></h1>
+  <h1>영어 말하기 시험 <span class="tag">(1단계 · 버전 4: 설정 스위치·준비 신호)</span></h1>
   <p class="sub">아이패드가 영어 말을 얼마나 잘 알아듣는지 보는 시험이에요. 이 화면에는 AI가 없어요.</p>
 
   <div class="card">
     <span id="modeBadge" class="badge">확인 중…</span>
-    <span class="tag"> ← 지금 어떤 모드로 열었는지 (사파리 탭과 홈 화면 앱 모드를 따로 시험해 보세요)</span>
+    <span class="tag"> ← 지금 어떤 모드로 열었는지 (사파리 탭과 홈 화면 앱은 기록 저장 장소가 따로예요)</span>
+  </div>
+
+  <!-- 설정 스위치 -->
+  <div class="card">
+    <h2>시험 설정 스위치</h2>
+    <p class="sub">설정을 바꿔 가며 해 보면, 어느 설정에서 짧은 대답이 잘 잡히는지 아래 기록에 같이 남아요.</p>
+    <div class="setrow">
+      <label for="endSel">끝내는 방식</label>
+      <select id="endSel">
+        <option value="auto">자동 — 아이패드가 알아서 끝냄</option>
+        <option value="button">버튼 — "다 말했어요"를 눌러야 끝남</option>
+      </select>
+    </div>
+    <div class="setrow">
+      <label for="interimSel">말하는 중 글자 미리보기</label>
+      <select id="interimSel">
+        <option value="1">켬</option>
+        <option value="0">끔</option>
+      </select>
+    </div>
+    <div class="setrow">
+      <label for="beepSel">준비되면 "띵" 소리</label>
+      <select id="beepSel">
+        <option value="1">켬</option>
+        <option value="0">끔</option>
+      </select>
+    </div>
+    <div class="tag">무음 스위치가 켜져 있으면 "띵"은 안 들릴 수 있어요(버튼 색은 바뀌어요).</div>
   </div>
 
   <!-- 1. 말하기 시험 -->
@@ -103,14 +135,16 @@
 
     <div id="result" hidden>
       <div id="verdict" class="verdict"></div>
-      <div class="line-label">원래 문장</div>
-      <div id="origWords" class="words"></div>
-      <div class="line-label">아이패드가 알아들은 문장</div>
-      <div id="heardWords" class="words"></div>
-      <div class="legend">
-        <span class="w ok">초록</span> 맞게 알아들음 ·
-        <span class="w miss">빨강 물결줄</span> 못 알아들은 단어 ·
-        <span class="w extra">주황 점선</span> 다르게 들었거나 더 들어간 단어
+      <div id="wordsBox">
+        <div class="line-label">원래 문장</div>
+        <div id="origWords" class="words"></div>
+        <div class="line-label">아이패드가 알아들은 문장</div>
+        <div id="heardWords" class="words"></div>
+        <div class="legend">
+          <span class="w ok">초록</span> 맞게 알아들음 ·
+          <span class="w miss">빨강 물결줄</span> 못 알아들은 단어 ·
+          <span class="w extra">주황 점선</span> 다르게 들었거나 더 들어간 단어
+        </div>
       </div>
     </div>
 
@@ -122,37 +156,43 @@
 
   <!-- 2. 점수 -->
   <div class="card">
-    <h2>점수</h2>
+    <h2>점수 (실패한 시도도 포함)</h2>
     <div id="summary"></div>
     <div class="dots" id="dots" style="margin-top:12px"></div>
+    <div class="tag" style="margin-top:6px">✅ 정확 · △ 일부 맞음 · ✗ 마지막 시도에 글자가 안 나옴</div>
     <div class="row" style="margin-top:12px">
       <button id="copyBtn" class="secondary" type="button">결과 글 복사</button>
-      <button id="resetBtn" class="secondary" type="button">처음부터 다시</button>
+      <button id="resetBtn" class="secondary" type="button">기록 모두 지우기</button>
     </div>
+    <div id="saveNote" class="tag" style="margin-top:6px"></div>
     <textarea id="summaryText" readonly aria-label="결과 요약" style="margin-top:10px"></textarea>
   </div>
 
   <!-- 3. 목소리 시험 -->
   <div class="card">
-    <h2>읽어 주는 목소리 시험 (Zoe)</h2>
+    <h2>읽어 주는 목소리 시험</h2>
     <p class="sub">홈 화면 앱 모드에서 소리가 나는지 확인하는 용도예요. 소리가 안 나면 무음 스위치·볼륨부터 봐 주세요.</p>
     <div id="voiceInfo" style="margin-bottom:8px"></div>
     <div class="row" style="margin-bottom:8px">
       <label for="voiceSel" class="tag">목소리 고르기</label>
       <select id="voiceSel"></select>
     </div>
-    <button id="zoeBtn" type="button">🔊 Zoe 소리 시험</button>
+    <button id="zoeBtn" type="button">🔊 목소리 시험</button>
     <p id="ttsStatus" class="status"></p>
   </div>
 
   <footer>
-    이 페이지는 녹음을 저장하지 않고, 결과 글도 이 화면에만 있다가 닫으면 사라져요. 단, 아이패드의 음성 인식은 기기 설정에 따라 애플 쪽으로 소리가 보내져 처리될 수 있어요(이 페이지가 보내는 것은 아니에요).
+    이 페이지는 녹음을 저장하지 않아요. 시도 기록(예/아니오, 시간, 인식된 글자)은 이 아이패드 안에만 저장되고 서버로 보내지 않아요. "기록 모두 지우기"로 지울 수 있어요. 단, 아이패드의 음성 인식은 기기 설정에 따라 애플 쪽으로 소리가 보내져 처리될 수 있어요(이 페이지가 보내는 것은 아니에요).
   </footer>
 </main>
 
 <script>
 (function () {
   'use strict';
+
+  var VERSION = 4;
+  var STORE_KEY = 'speaking-test-v4';
+  var MAX_ATTEMPTS = 500;
 
   // ---------- 연습 문장 10개 (앞 5개 = 보통 문장, 뒤 5개 = 짧은 대답) ----------
   var SENTENCES = [
@@ -168,18 +208,45 @@
     { t: 'Because I was tired.',                   kind: '짧은 대답' }
   ];
 
-  var state = { i: 0, results: SENTENCES.map(function () { return null; }), listening: false, diagLog: [] };
-  var userStopped = false;
-
   function $(id) { return document.getElementById(id); }
 
   // ---------- 지금 모드 (사파리 탭 / 홈 화면 앱) ----------
   var standalone = (window.navigator.standalone === true) ||
                    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
   var modeLabel = standalone ? '홈 화면 앱 모드' : '사파리 탭(일반)';
-  var badge = $('modeBadge');
-  badge.textContent = '지금: ' + modeLabel;
-  if (standalone) badge.classList.add('app');
+  $('modeBadge').textContent = '지금: ' + modeLabel;
+  if (standalone) $('modeBadge').classList.add('app');
+
+  // ---------- 저장 (이 기기 안에만) ----------
+  var saved = { attempts: [], settings: { end: 'auto', interim: '1', beep: '1' } };
+  var canSave = true;
+  try {
+    var raw = window.localStorage.getItem(STORE_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.attempts)) saved.attempts = parsed.attempts;
+      if (parsed && parsed.settings) {
+        saved.settings.end = parsed.settings.end === 'button' ? 'button' : 'auto';
+        saved.settings.interim = parsed.settings.interim === '0' ? '0' : '1';
+        saved.settings.beep = parsed.settings.beep === '0' ? '0' : '1';
+      }
+    }
+  } catch (e) { canSave = false; }
+
+  function persist() {
+    if (!canSave) return;
+    try {
+      if (saved.attempts.length > MAX_ATTEMPTS) saved.attempts = saved.attempts.slice(-MAX_ATTEMPTS);
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(saved));
+    } catch (e) { canSave = false; showSaveNote(); }
+  }
+  function showSaveNote() {
+    $('saveNote').textContent = canSave
+      ? '기록은 이 아이패드 안에 저장돼요(새로고침해도 남아요).'
+      : '⚠️ 이 화면에서는 기록이 저장되지 않아요. 새로고침하면 기록이 사라져요.';
+  }
+
+  var state = { i: 0, listening: false };
 
   // ---------- 단어 비교 ----------
   function tokenize(text) {
@@ -209,6 +276,19 @@
     return { am: am, bm: bm };
   }
 
+  // 문장 번호(idx)와 들린 글자로 비교 결과 만들기
+  function evalText(idx, text) {
+    var origTokens = tokenize(SENTENCES[idx].t);
+    var heardTokens = tokenize(text);
+    var d = diff(origTokens, heardTokens);
+    var matched = d.am.filter(Boolean).length;
+    return {
+      origTokens: origTokens, heardTokens: heardTokens, am: d.am, bm: d.bm,
+      matched: matched, total: origTokens.length,
+      perfect: matched === origTokens.length && heardTokens.length === origTokens.length
+    };
+  }
+
   function renderWords(box, tokens, flags, badClass) {
     box.textContent = '';
     tokens.forEach(function (t, k) {
@@ -217,6 +297,52 @@
       s.textContent = t.raw;
       box.appendChild(s);
     });
+  }
+
+  // ---------- 시도 기록 다루기 ----------
+  function realAttempts() { return saved.attempts.filter(function (a) { return !a.cancel; }); }
+  function attemptsOf(idx) { return realAttempts().filter(function (a) { return a.n === idx; }); }
+  function latestOf(idx) { var l = attemptsOf(idx); return l.length ? l[l.length - 1] : null; }
+
+  function statsOf(list) {
+    var s = { A: 0, M: 0, P: 0, wm: 0, wt: 0 };
+    list.forEach(function (a) {
+      s.A++;
+      if (a.text) {
+        s.M++;
+        var e = evalText(a.n, a.text);
+        if (e.perfect) s.P++;
+        s.wm += e.matched; s.wt += e.total;
+      }
+    });
+    return s;
+  }
+  function pct(a, b) { return b ? Math.round(a / b * 100) : 0; }
+
+  function cfgText(a) {
+    return '끝내기=' + (a.end === 'button' ? '버튼' : '자동') +
+           ' · 미리보기=' + (a.interim === '0' ? '끔' : '켬') +
+           ' · 신호음=' + (a.beep === '0' ? '끔' : '켬');
+  }
+  function clockText(ts) {
+    var d = new Date(ts);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function yn(b) { return b ? '예' : '아니오'; }
+
+  function attemptLine(a, k) {
+    var line = '#' + (k + 1) + ' ' + clockText(a.ts) + ' · ' + (a.n + 1) + '번 · ' + a.mode + ' · [' + cfgText(a) + ']';
+    if (a.cancel) return line + ' · 준비되기 전에 취소(통계에서 뺌)';
+    line += ' · 준비 ' + (a.ready == null ? '안 옴' : a.ready.toFixed(1) + '초') +
+            ' · 말소리 시작 ' + (a.speechAt == null ? '없음' : a.speechAt.toFixed(1) + '초') +
+            ' · 총 ' + a.secs.toFixed(1) + '초' +
+            ' · 소리감지 ' + yn(a.sound) + ' · 말소리감지 ' + yn(a.speech) +
+            ' · 글자결과 ' + (a.results ? a.results + '번' : '아니오') +
+            ' · 끝: ' + a.how;
+    if (a.err) line += '(' + a.err + ')';
+    line += a.text ? ' → 들린 글자: "' + a.text + '"' : ' → 글자 없음';
+    return line;
   }
 
   // ---------- 화면 그리기 ----------
@@ -234,26 +360,41 @@
     $('interim').textContent = '';
     $('diag').textContent = '';
     setStatus('');
-    var r = state.results[state.i];
-    if (r) showResult(r); else $('result').hidden = true;
+    showResult(state.i);
     updateNav();
   }
 
   function updateNav() {
     $('prevBtn').disabled = state.listening || state.i === 0;
     $('nextBtn').disabled = state.listening || state.i === SENTENCES.length - 1;
+    ['endSel', 'interimSel', 'beepSel'].forEach(function (id) { $(id).disabled = state.listening; });
     renderDots();
   }
 
-  function showResult(r) {
+  function showResult(idx) {
+    var list = attemptsOf(idx);
+    var last = list.length ? list[list.length - 1] : null;
+    if (!last) { $('result').hidden = true; return; }
     $('result').hidden = false;
     var v = $('verdict');
-    if (r.perfect) v.textContent = '✅ 정확히 알아들었어요!';
-    else if (r.heardTokens.length === 0) v.textContent = '아무 말도 못 알아들었어요.';
-    else v.textContent = '△ ' + r.matched + ' / ' + r.total + ' 단어 맞음 (시도 ' + r.attempts + '번)';
+    if (!last.text) {
+      v.textContent = '✗ 마지막 시도(시도 ' + list.length + '번째)는 글자가 안 나왔어요.';
+      $('wordsBox').hidden = true;
+      return;
+    }
+    $('wordsBox').hidden = false;
+    var r = evalText(idx, last.text);
+    if (r.perfect) v.textContent = '✅ 정확히 알아들었어요! (시도 ' + list.length + '번째)';
+    else v.textContent = '△ ' + r.matched + ' / ' + r.total + ' 단어 맞음 (시도 ' + list.length + '번째)';
     renderWords($('origWords'), r.origTokens, r.am, 'miss');
     renderWords($('heardWords'), r.heardTokens, r.bm, 'extra');
-    if (r.heardTokens.length === 0) $('heardWords').textContent = '(없음)';
+  }
+
+  function dotState(k) {
+    var last = latestOf(k);
+    if (!last) return { cls: '', mark: '' };
+    if (!last.text) return { cls: 'fail', mark: ' ✗' };
+    return evalText(k, last.text).perfect ? { cls: 'perfect', mark: ' ✅' } : { cls: 'part', mark: ' △' };
   }
 
   function renderDots() {
@@ -262,9 +403,9 @@
     SENTENCES.forEach(function (s, k) {
       var b = document.createElement('button');
       b.type = 'button';
-      var r = state.results[k];
-      b.className = (k === state.i ? 'cur ' : '') + (r ? (r.perfect ? 'perfect' : 'part') : '');
-      b.textContent = (k + 1) + (r ? (r.perfect ? ' ✅' : ' △') : '');
+      var ds = dotState(k);
+      b.className = (k === state.i ? 'cur ' : '') + ds.cls;
+      b.textContent = (k + 1) + ds.mark;
       b.setAttribute('aria-label', (k + 1) + '번 문장');
       b.disabled = state.listening;
       b.addEventListener('click', function () { state.i = k; showSentence(); });
@@ -272,89 +413,131 @@
     });
   }
 
-  function summarize() {
-    var done = state.results.filter(Boolean);
-    var perfect = done.filter(function (r) { return r.perfect; }).length;
-    var wm = 0, wt = 0;
-    done.forEach(function (r) { wm += r.matched; wt += r.total; });
-    var pctSent = done.length ? Math.round(perfect / done.length * 100) : 0;
-    var pctWord = wt ? Math.round(wm / wt * 100) : 0;
+  function kindStats(list, kind) {
+    return statsOf(list.filter(function (a) { return SENTENCES[a.n].kind === kind; }));
+  }
 
+  function summarize() {
+    var all = realAttempts();
+    var s = statsOf(all);
     var box = $('summary');
     box.textContent = '';
-    if (!done.length) {
-      box.textContent = '아직 말해 본 문장이 없어요.';
+    if (!s.A) {
+      box.textContent = '아직 시도한 기록이 없어요.';
     } else {
       var big = document.createElement('div');
       big.className = 'big';
-      big.textContent = pctSent + '%';
-      var p = document.createElement('div');
-      p.textContent = '말해 본 ' + done.length + '문장 중 ' + perfect + '문장을 정확히 알아들었어요. (10문장 중 ' + perfect + '개)';
+      big.textContent = pct(s.M, s.A) + '%';
+      var p1 = document.createElement('div');
+      p1.textContent = '시도 ' + s.A + '번 중 글자가 나온 시도 ' + s.M + '번 (그중 정확히 일치 ' + s.P + '번)';
+      var n1 = kindStats(all, '보통 문장'), n2 = kindStats(all, '짧은 대답');
       var p2 = document.createElement('div');
       p2.className = 'tag';
-      p2.textContent = '단어로 세면 ' + wm + ' / ' + wt + '개 맞음 (' + pctWord + '%)';
-      box.appendChild(big); box.appendChild(p); box.appendChild(p2);
+      p2.textContent = '보통 문장 ' + n1.M + '/' + n1.A + ' · 짧은 대답 ' + n2.M + '/' + n2.A +
+                       ' · 글자가 나온 시도의 단어 정확도 ' + s.wm + '/' + s.wt + ' (' + pct(s.wm, s.wt) + '%)';
+      box.appendChild(big); box.appendChild(p1); box.appendChild(p2);
     }
 
     var lines = [];
-    lines.push('[영어 말하기 시험 결과] 모드: ' + modeLabel);
-    lines.push('정확히 알아들은 문장: ' + perfect + ' / 말해 본 ' + done.length + ' (' + pctSent + '%), 단어 ' + wm + '/' + wt + ' (' + pctWord + '%)');
-    SENTENCES.forEach(function (s, k) {
-      var r = state.results[k];
-      var mark = !r ? '-' : (r.perfect ? 'O' : 'X');
-      var line = (k + 1) + '. [' + mark + '] ' + s.t;
-      if (r && !r.perfect) line += '  →  들린 말: ' + (r.heardText || '(없음)');
-      lines.push(line);
+    lines.push('[영어 말하기 시험 결과] 모드: ' + modeLabel + ' (페이지 버전 ' + VERSION + ')');
+    lines.push('전체: 시도 ' + s.A + '번 중 글자가 나온 시도 ' + s.M + '번 (' + pct(s.M, s.A) + '%), 정확히 일치 ' + s.P + '번, 단어 ' + s.wm + '/' + s.wt);
+    lines.push('');
+    lines.push('--- 문장별 마지막 시도 ---');
+    SENTENCES.forEach(function (sen, k) {
+      var list = attemptsOf(k);
+      var last = list.length ? list[list.length - 1] : null;
+      var mark = !last ? '-' : (!last.text ? 'X(글자없음)' : (evalText(k, last.text).perfect ? 'O' : '△'));
+      lines.push((k + 1) + '. [' + mark + '] ' + sen.t + (list.length ? '  (시도 ' + list.length + '번)' : ''));
     });
-    if (state.diagLog.length) {
-      lines.push('--- 진단 기록 (시도마다) ---');
-      state.diagLog.forEach(function (d) { lines.push(d); });
-    }
+
+    // 설정별 비교
+    var groups = {}, order = [];
+    all.forEach(function (a) {
+      var key = a.mode + ' | ' + cfgText(a);
+      if (!groups[key]) { groups[key] = []; order.push(key); }
+      groups[key].push(a);
+    });
+    lines.push('');
+    lines.push('--- 설정별 비교 (글자가 나온 시도 / 전체 시도) ---');
+    if (!order.length) lines.push('(아직 없음)');
+    order.forEach(function (key) {
+      var g = groups[key];
+      var all2 = statsOf(g), a1 = kindStats(g, '보통 문장'), a2 = kindStats(g, '짧은 대답');
+      lines.push(key.replace(' | ', ' [') + ']');
+      lines.push('   전체 ' + all2.M + '/' + all2.A + ' (' + pct(all2.M, all2.A) + '%) · 보통 문장 ' + a1.M + '/' + a1.A +
+                 ' · 짧은 대답 ' + a2.M + '/' + a2.A + ' (' + pct(a2.M, a2.A) + '%)');
+    });
+
+    lines.push('');
+    lines.push('--- 시도 기록 (시간순, 최근 40개) ---');
+    var recent = saved.attempts.slice(-40);
+    var offset = saved.attempts.length - recent.length;
+    recent.forEach(function (a, k) { lines.push(attemptLine(a, offset + k)); });
     $('summaryText').value = lines.join('\n');
     renderDots();
   }
 
-  // ---------- 결과 저장(메모리에만) ----------
-  function evaluate(heardText, idx) {
-    var s = SENTENCES[idx];
-    var origTokens = tokenize(s.t);
-    var heardTokens = tokenize(heardText);
-    var d = diff(origTokens, heardTokens);
-    var matched = d.am.filter(Boolean).length;
-    var prev = state.results[idx];
-    var r = {
-      origTokens: origTokens, heardTokens: heardTokens, am: d.am, bm: d.bm,
-      matched: matched, total: origTokens.length,
-      perfect: matched === origTokens.length && heardTokens.length === origTokens.length,
-      heardText: heardText,
-      attempts: (prev ? prev.attempts : 0) + 1
-    };
-    state.results[idx] = r;
-    if (idx === state.i) showResult(r);
-    summarize();
+  // ---------- "띵" 소리 ----------
+  var audioCtx = null;
+  function ensureAudio() {
+    if (saved.settings.beep !== '1') return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function playBeep() {
+    if (!audioCtx) return;
+    try {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+      o.type = 'sine';
+      o.frequency.value = 988;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.2);
+    } catch (e) {}
   }
 
   // ---------- 마이크 (음성 인식) ----------
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = null;
-  var lastText = '';
-  var gotError = false;
+  var userStopped = false;
 
   var ERR_MSG = {
     'not-allowed': '마이크 사용이 막혀 있어요. 마이크 허용을 눌렀는지, 아이패드 설정에서 마이크가 허용인지 확인해 주세요.',
-    'service-not-allowed': '음성 인식을 쓸 수 없는 상태예요. 받아쓰기(딕테이션)나 Siri가 꺼져 있으면 이럴 수 있어요. 홈 화면 앱 모드에서만 이러면 그 자체가 중요한 시험 결과예요.',
+    'service-not-allowed': '음성 인식을 쓸 수 없는 상태예요. 받아쓰기(딕테이션)나 Siri가 꺼져 있으면 이럴 수 있어요.',
     'no-speech': '소리가 안 들렸어요. 마이크 가까이에서 다시 말해 보세요.',
     'audio-capture': '마이크를 찾지 못했어요.',
     'network': '인터넷 연결 문제로 음성 인식이 안 됐어요.',
     'language-not-supported': '영어(en-US) 음성 인식을 쓸 수 없어요.'
   };
 
+  function micIdle() {
+    var b = $('micBtn');
+    b.className = 'mic';
+    b.textContent = '🎤 눌러서 말하기';
+  }
+  function micStarting() {
+    var b = $('micBtn');
+    b.className = 'mic starting';
+    b.textContent = '⏳ 준비 중… 초록색이 될 때까지 말하지 마세요 (눌러서 취소)';
+  }
+  function micReady(endMode) {
+    var b = $('micBtn');
+    b.className = 'mic ready';
+    b.textContent = endMode === 'button'
+      ? '✅ 다 말했어요 (말을 끝낸 뒤에 누르세요)'
+      : '🟢 지금 말하세요! (다 말했으면 눌러도 돼요)';
+  }
+
   function stopListeningUI() {
     state.listening = false;
+    micIdle();
     updateNav();
-    var b = $('micBtn');
-    b.classList.remove('on');
-    b.textContent = '🎤 눌러서 말하기';
   }
 
   function startListening() {
@@ -363,42 +546,52 @@
       return;
     }
     if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
-    lastText = '';
-    gotError = false;
-    userStopped = false;
+    ensureAudio(); // 소리는 버튼을 누른 바로 그 순간에 준비해야 해요
+
     var idx = state.i;
+    var cfg = { end: saved.settings.end, interim: saved.settings.interim, beep: saved.settings.beep };
+    var lastText = '';
+    var gotError = false;
+    var ready = false;
+    userStopped = false;
     $('interim').textContent = '';
+    $('diag').textContent = '';
+    setStatus('');
+
     var t0 = Date.now();
-    var d = { audio: false, sound: false, speech: false, nomatch: false, results: 0, final: false, err: '', marks: [] };
-    function secs() { return ((Date.now() - t0) / 1000).toFixed(1); }
-    function mark(name) { d.marks.push(name + ' ' + secs() + '초'); $('diag').textContent = '진행: ' + d.marks.join(' → '); }
+    var d = { audio: false, sound: false, speech: false, results: 0, err: '', marks: [], readyAt: null, speechAt: null };
+    function secs() { return (Date.now() - t0) / 1000; }
+    function mark(name) { d.marks.push(name + ' ' + secs().toFixed(1) + '초'); $('diag').textContent = '진행: ' + d.marks.join(' → '); }
+
+    function becomeReady(label) {
+      if (ready) return;
+      ready = true;
+      d.audio = true;
+      d.readyAt = secs();
+      micReady(cfg.end);
+      setStatus('초록색이에요. 지금부터 말하세요.');
+      mark(label);
+      if (cfg.beep === '1') playBeep();
+    }
+
     rec = new SR();
     rec.lang = 'en-US';
-    rec.interimResults = true;
-    rec.continuous = false;
+    rec.interimResults = cfg.interim === '1';
+    rec.continuous = cfg.end === 'button';
     rec.maxAlternatives = 1;
 
-    rec.onstart = function () {
-      state.listening = true;
-      $('micBtn').classList.add('on');
-      $('micBtn').textContent = '⏹ 듣는 중… (다 말했으면 누르세요)';
-      setStatus('듣고 있어요. 위의 문장을 읽어 보세요.');
-    };
-    rec.onaudiostart = function () { d.audio = true; mark('마이크 소리 받기 시작'); };
+    rec.onaudiostart = function () { becomeReady('준비 완료(마이크 소리 받기 시작)'); };
     rec.onsoundstart = function () { d.sound = true; mark('소리 감지'); };
-    rec.onspeechstart = function () { d.speech = true; mark('말소리 감지'); };
+    rec.onspeechstart = function () { d.speech = true; if (d.speechAt == null) d.speechAt = secs(); mark('말소리 감지'); };
     rec.onspeechend = function () { mark('말 끝남'); };
-    rec.onsoundend = function () { mark('소리 끝'); };
     rec.onaudioend = function () { mark('마이크 닫힘'); };
-    rec.onnomatch = function () { d.nomatch = true; mark('글자로 못 바꿈(nomatch)'); };
+    rec.onnomatch = function () { mark('글자로 못 바꿈(nomatch)'); };
     rec.onresult = function (ev) {
       d.results++;
-      if (ev.results.length && ev.results[ev.results.length - 1].isFinal) d.final = true;
-      mark('글자 결과 도착');
       var text = '';
       for (var k = 0; k < ev.results.length; k++) text += ev.results[k][0].transcript + ' ';
       lastText = text.trim();
-      $('interim').textContent = lastText ? '들리는 중: ' + lastText : '';
+      if (cfg.interim === '1') $('interim').textContent = lastText ? '들리는 중: ' + lastText : '';
     };
     rec.onerror = function (ev) {
       if (ev.error === 'aborted') return;
@@ -409,30 +602,64 @@
     rec.onend = function () {
       stopListeningUI();
       $('interim').textContent = '';
-      var yn = function (b) { return b ? '예' : '아니오'; };
-      var how = d.err ? ('오류 ' + d.err) : (userStopped ? '내가 버튼을 눌러 끝냄' : '자동으로 끝남');
-      var line = (idx + 1) + '번: ' + secs() + '초 · 마이크 소리 받음 ' + yn(d.audio) + ' · 소리 감지 ' + yn(d.sound) + ' · 말소리 감지 ' + yn(d.speech) + ' · 글자 결과 ' + (d.results ? d.results + '번' : '아니오') + ' · 끝: ' + how + ' → ' + (lastText ? '들린 글자 있음' : '글자 없음');
-      state.diagLog.push(line);
-      $('diag').textContent = '이번 시도 진단\n' + line.replace(/ · /g, '\n').replace(' → ', '\n→ ');
+      var cancel = !ready && userStopped;
+      var a = {
+        ts: Date.now(), n: idx, mode: modeLabel,
+        end: cfg.end, interim: cfg.interim, beep: cfg.beep,
+        secs: secs(), ready: d.readyAt, speechAt: d.speechAt,
+        audio: d.audio, sound: d.sound, speech: d.speech, results: d.results,
+        err: d.err,
+        how: d.err ? '오류' : (userStopped ? '내가 버튼을 눌러 끝냄' : '자동으로 끝남'),
+        text: lastText, cancel: cancel
+      };
+      saved.attempts.push(a);
+      persist();
+      var lineTxt = attemptLine(a, saved.attempts.length - 1).replace(/ · /g, '\n');
+      $('diag').textContent = '이번 시도 진단\n' + lineTxt;
+      if (cancel) { setStatus('준비되기 전에 눌러서 취소했어요. (통계에는 안 넣어요)'); }
+      else if (gotError) { /* 오류 문구는 onerror에서 이미 표시 */ }
+      else if (!lastText) { setStatus('글자가 안 나왔어요. 다시 해 보세요. (실패로 기록됐어요)', true); }
+      else { setStatus(''); }
       summarize();
-      if (gotError) return;
-      if (!lastText) { setStatus('아무 말도 못 알아들었어요. 다시 눌러서 말해 보세요.', true); return; }
-      setStatus('');
-      evaluate(lastText, idx);
+      if (idx === state.i) showResult(idx);
     };
 
     state.listening = true;
+    micStarting();
     updateNav();
     try { rec.start(); }
-    catch (e) { setStatus('마이크를 시작하지 못했어요: ' + e.message, true); stopListeningUI(); }
+    catch (e) { setStatus('마이크를 시작하지 못했어요: ' + e.message, true); stopListeningUI(); return; }
+
+    setTimeout(function () {
+      if (state.listening && !ready) setStatus('준비가 오래 걸려요… 계속 초록색이 안 되면 한 번 눌러 취소하고 다시 해 보세요.', true);
+    }, 4000);
   }
 
   $('micBtn').addEventListener('click', function () {
-    if (state.listening && rec) { userStopped = true; try { rec.stop(); } catch (e) {} return; }
+    if (state.listening && rec) {
+      userStopped = true;
+      try { rec.stop(); } catch (e) { try { rec.abort(); } catch (e2) {} }
+      return;
+    }
     startListening();
   });
 
-  // ---------- 읽어 주는 목소리 (Zoe) ----------
+  // ---------- 설정 스위치 ----------
+  function loadSettingsUI() {
+    $('endSel').value = saved.settings.end;
+    $('interimSel').value = saved.settings.interim;
+    $('beepSel').value = saved.settings.beep;
+  }
+  ['endSel', 'interimSel', 'beepSel'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      saved.settings.end = $('endSel').value;
+      saved.settings.interim = $('interimSel').value;
+      saved.settings.beep = $('beepSel').value;
+      persist();
+    });
+  });
+
+  // ---------- 읽어 주는 목소리 ----------
   var tts = window.speechSynthesis;
   var voice = null;
   var englishVoices = [];
@@ -461,8 +688,8 @@
     } else if (zoe) {
       info.textContent = '✅ Zoe 목소리를 찾았어요: ' + zoe.name + ' (' + zoe.lang + ')';
     } else {
-      info.textContent = '⚠️ Zoe는 이 기기에서 안 보여요. 대신 쓸 목소리: ' + (voice ? voice.name : '없음') +
-        '. (아이패드 설정의 음성 콘텐츠/음성 항목에서 영어 목소리를 내려받으면 생길 수 있어요.)';
+      info.textContent = '⚠️ Zoe는 이 기기에서 안 보여요. 지금 고른 목소리: ' + (voice ? voice.name : '없음') +
+        ' (아래에서 다른 목소리를 골라 들어 볼 수 있어요)';
     }
   }
 
@@ -500,10 +727,10 @@
     }, 2500);
   }
 
-  $('zoeBtn').addEventListener('click', function () { speak('Hello, I am Zoe. Can you hear me?'); });
+  $('zoeBtn').addEventListener('click', function () { speak('Hello, I am your English teacher. Can you hear me?'); });
   $('listenBtn').addEventListener('click', function () { speak(SENTENCES[state.i].t); });
 
-  // ---------- 이동·복사·처음부터 ----------
+  // ---------- 이동·복사·지우기 ----------
   $('prevBtn').addEventListener('click', function () { if (state.i > 0) { state.i--; showSentence(); } });
   $('nextBtn').addEventListener('click', function () { if (state.i < SENTENCES.length - 1) { state.i++; showSentence(); } });
 
@@ -516,14 +743,17 @@
   });
 
   $('resetBtn').addEventListener('click', function () {
-    state.results = SENTENCES.map(function () { return null; });
-    state.diagLog = [];
+    if (!window.confirm('이 아이패드에 저장된 시도 기록을 모두 지울까요?')) return;
+    saved.attempts = [];
+    persist();
     $('diag').textContent = '';
     state.i = 0;
     showSentence();
     summarize();
   });
 
+  loadSettingsUI();
+  showSaveNote();
   showSentence();
   summarize();
 })();
