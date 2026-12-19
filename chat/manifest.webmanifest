@@ -1,0 +1,9 @@
+{
+  "name": "AI 영어 대화",
+  "short_name": "영어 대화",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#ffffff"
+}

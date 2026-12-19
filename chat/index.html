@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="영어 대화">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<title>영어 대화 연습</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --accent: #2563eb;
+    --teacher: #e0ecff;
+    --me: #d9f2e0;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    font-size: 18px;
+    line-height: 1.5;
+  }
+  #app {
+    max-width: 760px; margin: 0 auto;
+    height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .title { font-weight: 700; font-size: 18px; }
+  .tag { font-size: 13px; color: var(--muted); font-weight: 400; }
+  .top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  button {
+    font: inherit; font-weight: 600; border: 0; border-radius: 12px; padding: 10px 16px;
+    background: var(--accent); color: #fff; min-height: 44px; cursor: pointer;
+    touch-action: manipulation;
+  }
+  button.secondary { background: #e5e7eb; color: var(--ink); }
+  button.chip { background: #f1f5f9; color: var(--ink); font-size: 15px; padding: 8px 12px; min-height: 40px; }
+  button.link { background: transparent; color: var(--accent); padding: 6px 4px; min-height: 36px; font-size: 16px; }
+  button:disabled { opacity: .45; }
+  .warn { background: #fef3c7; color: #92400e; font-size: 15px; padding: 10px 14px; }
+  .chat { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; }
+  .msg { margin: 0 0 14px; display: flex; flex-direction: column; }
+  .msg .who { font-size: 13px; color: var(--muted); margin: 0 4px 2px; }
+  .msg.teacher { align-items: flex-start; }
+  .msg.me { align-items: flex-end; }
+  .bubble { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 22px; line-height: 1.4; word-break: break-word; }
+  .teacher .bubble { background: var(--teacher); border-top-left-radius: 4px; }
+  .me .bubble { background: var(--me); border-top-right-radius: 4px; }
+  .bubble .off { display: none; color: var(--muted); font-size: 17px; }
+  body.subs-off .teacher .bubble .en { display: none; }
+  body.subs-off .teacher .bubble .off { display: inline; }
+  .thinking .bubble { color: var(--muted); font-size: 18px; }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .acts button { background: #fff; color: var(--ink); border: 1px solid var(--line); font-size: 15px; padding: 6px 10px; min-height: 38px; }
+  .panel { border-top: 1px solid var(--line); background: var(--card); padding: 12px 14px; }
+  .big { width: 100%; min-height: 72px; font-size: 22px; }
+  button.mic { width: 100%; min-height: 76px; font-size: 21px; }
+  button.mic.starting { background: #d97706; }
+  button.mic.ready { background: #16a34a; }
+  .status { min-height: 1.4em; margin: 8px 0 0; color: var(--muted); font-size: 16px; }
+  .status.err { color: #b91c1c; }
+  .live { min-height: 1.4em; margin: 6px 0 0; font-size: 18px; color: var(--ink); }
+  .draft { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .draft-text { font-size: 22px; margin: 2px 0 10px; word-break: break-word; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > button { flex: 1; }
+  .typebox { display: flex; gap: 8px; margin-top: 6px; }
+  .typebox input { flex: 1; font: inherit; font-size: 18px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); min-width: 0; }
+  .foot { text-align: center; padding: 6px 14px 10px; font-size: 14px; color: var(--muted); }
+  .foot details { text-align: left; margin-top: 4px; }
+  .foot summary { cursor: pointer; }
+  .foot ul { margin: 6px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="title">영어 대화 연습 <span class="tag">2단계 연습판</span></div>
+    <div class="top-actions">
+      <button id="subBtn" class="chip" type="button">자막: 켬</button>
+      <button id="resetBtn" class="chip" type="button">처음부터 다시</button>
+    </div>
+  </header>
+
+  <div id="modeWarn" class="warn" hidden>
+    ⚠️ 지금은 사파리 탭이에요. 사파리 탭에서는 음성 인식이 잘 안 될 수 있어요.
+    공유 버튼 → "홈 화면에 추가"로 앱을 만든 뒤, 홈 화면 아이콘으로 열어 주세요.
+  </div>
+
+  <main id="chat" class="chat" aria-live="polite"></main>
+
+  <section class="panel">
+    <div id="startBox">
+      <button id="startBtn" class="big" type="button">▶ 대화 시작하기</button>
+      <p class="status">누르면 선생님이 먼저 말을 걸어요. 소리를 켜 주세요.</p>
+    </div>
+
+    <div id="talkBox" hidden>
+      <div id="draft" class="draft" hidden>
+        <div class="tag">내가 한 말</div>
+        <div id="draftText" class="draft-text"></div>
+        <div class="row">
+          <button id="sendBtn" type="button">보내기</button>
+          <button id="retryBtn" class="secondary" type="button">다시 말하기</button>
+        </div>
+      </div>
+      <button id="micBtn" class="mic" type="button">🎤 눌러서 말하기</button>
+      <p id="live" class="live"></p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <button id="typeToggle" class="link" type="button">⌨️ 글자로 쓰기</button>
+      <form id="typeBox" class="typebox" hidden>
+        <input id="typeInput" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="영어로 써 보세요" aria-label="영어로 쓰기">
+        <button id="typeSend" type="submit">보내기</button>
+      </form>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div>AI 선생님과 대화해요</div>
+    <div class="tag">(2단계 연습판: 아직 AI 없이, 미리 정한 문장으로 대답해요)</div>
+    <details>
+      <summary>시험 정보 · 못 알아들은 문장 <span id="missCount">0</span>개</summary>
+      <div id="info"></div>
+      <ul id="missList"></ul>
+      <button id="missClear" class="chip" type="button">못 알아들은 문장 목록 지우기</button>
+    </details>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  // ---------- 선생님 대본 (AI 없음, 주제: 좋아하는 것) ----------
+  var GREETING = "Hi! I'm your English teacher. Let's talk about things you like.";
+  var QUESTIONS = [
+    'What is your favorite food?',
+    'What is your favorite color?',
+    'Do you like animals? What animal do you like?',
+    'What is your favorite season?',
+    'What do you like to do on weekends?',
+    'What kind of music do you like?',
+    'What is your favorite movie or cartoon?',
+    'What is your favorite snack?'
+  ];
+  var ACKS = ['Oh, nice!', "That's cool!", 'Sounds great!', 'I like that, too!', 'Wow, really?', 'Good answer!'];
+  var CLOSING = 'Thank you for talking with me. You did a great job!';
+  var AGAIN = "Let's talk again!";
+
+  var RATE_NORMAL = 0.95;
+  var RATE_SLOW = 0.65;
+  var THINK_MS = 1200;      // 나중에 AI가 생각하는 시간처럼 일부러 기다렸다가 대답 (자동 재생 시험용)
+  var KEY_MISSED = 'chat2.missed';
+  var KEY_SUBS = 'chat2.subs';
+
+  // ---------- 모드 확인 ----------
+  var standalone = (window.navigator.standalone === true) ||
+                   (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var modeLabel = standalone ? '홈 화면 앱 모드' : '사파리 탭(일반)';
+  if (!standalone) $('modeWarn').hidden = false;
+
+  // ---------- 이 기기 안에만 저장 ----------
+  function load(key, def) {
+    try { var v = window.localStorage.getItem(key); return v == null ? def : JSON.parse(v); }
+    catch (e) { return def; }
+  }
+  function store(key, val) {
+    try { window.localStorage.setItem(key, JSON.stringify(val)); return true; }
+    catch (e) { return false; }
+  }
+  var missed = load(KEY_MISSED, []);
+  if (!Array.isArray(missed)) missed = [];
+  var subsOn = load(KEY_SUBS, true) !== false;
+
+  // ---------- 대화 상태 (화면에만, 저장 안 함) ----------
+  var conv = { qi: 0, ack: 0, waiting: false };
+
+  function firstLine() { return GREETING + ' ' + QUESTIONS[0]; }
+  function nextTeacherLine() {
+    conv.qi++;
+    if (conv.qi > QUESTIONS.length) { conv.qi = 0; return AGAIN + ' ' + QUESTIONS[0]; }
+    var ack = ACKS[conv.ack++ % ACKS.length];
+    if (conv.qi === QUESTIONS.length) return ack + ' ' + CLOSING;
+    return ack + ' ' + QUESTIONS[conv.qi];
+  }
+
+  // ---------- 화면: 말풍선 ----------
+  function scrollDown() { var c = $('chat'); c.scrollTop = c.scrollHeight; }
+
+  function addTeacher(text) {
+    var wrap = document.createElement('div');
+    wrap.className = 'msg teacher';
+    var who = document.createElement('div'); who.className = 'who'; who.textContent = '선생님';
+    var bub = document.createElement('div'); bub.className = 'bubble';
+    var en = document.createElement('span'); en.className = 'en'; en.textContent = text;
+    var off = document.createElement('span'); off.className = 'off'; off.textContent = '🔊 (자막 꺼짐 · 소리로 들어 보세요)';
+    bub.appendChild(en); bub.appendChild(off);
+    var acts = document.createElement('div'); acts.className = 'acts';
+    var b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = '🔊 다시 듣기';
+    b1.addEventListener('click', function () { speak(text, RATE_NORMAL, 'manual'); });
+    var b2 = document.createElement('button'); b2.type = 'button'; b2.textContent = '🐢 천천히 다시 듣기';
+    b2.addEventListener('click', function () { speak(text, RATE_SLOW, 'manual'); });
+    var b3 = document.createElement('button'); b3.type = 'button'; b3.textContent = '못 알아들었어요';
+    b3.addEventListener('click', function () {
+      if (saveMissed(text)) { b3.textContent = '저장했어요 ✓'; b3.disabled = true; }
+      else { setStatus('저장하지 못했어요(이 화면에서는 저장이 안 돼요).', true); }
+    });
+    acts.appendChild(b1); acts.appendChild(b2); acts.appendChild(b3);
+    wrap.appendChild(who); wrap.appendChild(bub); wrap.appendChild(acts);
+    $('chat').appendChild(wrap);
+    scrollDown();
+    return wrap;
+  }
+
+  function addMe(text) {
+    var wrap = document.createElement('div');
+    wrap.className = 'msg me';
+    var who = document.createElement('div'); who.className = 'who'; who.textContent = '나';
+    var bub = document.createElement('div'); bub.className = 'bubble'; bub.textContent = text;
+    wrap.appendChild(who); wrap.appendChild(bub);
+    $('chat').appendChild(wrap);
+    scrollDown();
+  }
+
+  function addThinking() {
+    var wrap = document.createElement('div');
+    wrap.className = 'msg teacher thinking';
+    var bub = document.createElement('div'); bub.className = 'bubble'; bub.textContent = '선생님이 생각 중… 💭';
+    wrap.appendChild(bub);
+    $('chat').appendChild(wrap);
+    scrollDown();
+    return wrap;
+  }
+
+  function setStatus(msg, isErr) {
+    var el = $('status');
+    el.textContent = msg || '';
+    el.className = 'status' + (isErr ? ' err' : '');
+  }
+
+  // ---------- 자막 ----------
+  function applySubs() {
+    document.body.classList.toggle('subs-off', !subsOn);
+    $('subBtn').textContent = subsOn ? '자막: 켬' : '자막: 끔';
+  }
+  $('subBtn').addEventListener('click', function () {
+    subsOn = !subsOn;
+    store(KEY_SUBS, subsOn);
+    applySubs();
+  });
+
+  // ---------- 못 알아들었어요 (선생님 문장과 시각만, 이 기기에만) ----------
+  function saveMissed(text) {
+    missed.push({ ts: Date.now(), text: text });
+    if (missed.length > 200) missed = missed.slice(-200);
+    var ok = store(KEY_MISSED, missed);
+    renderInfo();
+    return ok;
+  }
+  function clockText(ts) {
+    var d = new Date(ts);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  $('missClear').addEventListener('click', function () {
+    if (!window.confirm('저장된 못 알아들은 문장을 모두 지울까요?')) return;
+    missed = [];
+    store(KEY_MISSED, missed);
+    renderInfo();
+  });
+
+  // ---------- 시험 정보 ----------
+  var stats = { manual: 0, autoOk: 0, autoBlocked: 0 };
+  function renderInfo() {
+    $('missCount').textContent = String(missed.length);
+    var list = $('missList');
+    list.textContent = '';
+    missed.slice().reverse().forEach(function (m) {
+      var li = document.createElement('li');
+      li.textContent = clockText(m.ts) + ' · ' + m.text;
+      list.appendChild(li);
+    });
+    var v = voice ? voice.name + ' (' + voice.lang + ')' : '아직 못 고름';
+    $('info').textContent = '모드: ' + modeLabel + ' · 목소리: ' + v +
+      ' · 직접 누른 재생 ' + stats.manual + '번 · 기다렸다 자동 재생: 성공 ' + stats.autoOk + '번, 막힘 ' + stats.autoBlocked + '번';
+  }
+
+  // ---------- 읽어 주는 목소리 (임시: 아이패드 내장 미국 영어) ----------
+  var tts = window.speechSynthesis;
+  var voice = null;
+  function pickVoice() {
+    if (voice || !tts) return voice;
+    var vs = tts.getVoices();
+    var us = vs.filter(function (x) { return /^en[-_]US/i.test(x.lang); });
+    voice = us.filter(function (x) { return /samantha/i.test(x.name); })[0] || us[0] ||
+            vs.filter(function (x) { return /^en/i.test(x.lang); })[0] || null;
+    renderInfo();
+    return voice;
+  }
+  if (tts) {
+    if ('onvoiceschanged' in tts) tts.onvoiceschanged = function () { voice = null; pickVoice(); };
+    pickVoice();
+    setTimeout(pickVoice, 800);
+  }
+
+  // kind: 'manual' = 버튼을 누른 그 순간 재생, 'auto' = 기다렸다가 자동 재생(막히는지 시험)
+  function speak(text, rate, kind) {
+    if (!tts || !window.SpeechSynthesisUtterance) { setStatus('이 기기는 읽어 주기를 지원하지 않아요.', true); return; }
+    if (listening) return;
+    if (tts.speaking || tts.pending) tts.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    var v = pickVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = 'en-US'; }
+    u.rate = rate;
+    var started = false;
+    u.onstart = function () {
+      started = true;
+      if (kind === 'auto') { stats.autoOk++; renderInfo(); }
+    };
+    tts.speak(u);
+    if (kind === 'manual') { stats.manual++; renderInfo(); }
+    if (kind === 'auto') {
+      setTimeout(function () {
+        if (!started) {
+          stats.autoBlocked++;
+          renderInfo();
+          setStatus('선생님 소리가 자동으로 안 나왔어요. 말풍선의 [🔊 다시 듣기]를 눌러 주세요.', true);
+        }
+      }, 3000);
+    }
+  }
+
+  // ---------- 소리 권한 미리 열기 (버튼을 누른 순간에만 가능) ----------
+  var audioCtx = null;
+  var ttsPrimed = false;
+  function primeCtx() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function primeTTS() {
+    if (ttsPrimed || !tts || !window.SpeechSynthesisUtterance) return;
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; tts.speak(u); } catch (e) {}
+    ttsPrimed = true;
+  }
+  function beep() {
+    if (!audioCtx) return;
+    try {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+      o.type = 'sine'; o.frequency.value = 988;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.2);
+    } catch (e) {}
+  }
+
+  // ---------- 마이크 (1단계 결과: 미리보기 켬 + "다 말했어요" 버튼으로 끝내기) ----------
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var rec = null;
+  var listening = false;
+  var userStopped = false;
+  var ERR = {
+    'not-allowed': '마이크 사용이 막혀 있어요. 마이크 허용을 눌렀는지 확인해 주세요.',
+    'service-not-allowed': '음성 인식을 쓸 수 없는 상태예요. [⌨️ 글자로 쓰기]를 써 주세요.',
+    'no-speech': '소리가 안 들렸어요. 다시 말해 보세요.',
+    'audio-capture': '마이크를 찾지 못했어요.',
+    'network': '인터넷 연결 문제로 음성 인식이 안 됐어요.'
+  };
+
+  function setMic(st) {
+    var b = $('micBtn');
+    if (st === 'starting') { b.className = 'mic starting'; b.textContent = '⏳ 준비 중… 초록색이 되면 말하세요'; }
+    else if (st === 'ready') { b.className = 'mic ready'; b.textContent = '🟢 말하세요! 다 말하면 여기를 눌러요'; }
+    else { b.className = 'mic'; b.textContent = '🎤 눌러서 말하기'; }
+  }
+  function updateButtons() {
+    $('micBtn').disabled = conv.waiting;
+    $('sendBtn').disabled = conv.waiting || listening;
+    $('retryBtn').disabled = conv.waiting || listening;
+    $('typeSend').disabled = conv.waiting;
+    $('resetBtn').disabled = listening;
+  }
+  function showDraft(text) { $('draftText').textContent = text; $('draft').hidden = false; }
+  function hideDraft() { $('draft').hidden = true; $('draftText').textContent = ''; }
+
+  function startListening() {
+    if (!SR) {
+      setStatus('이 기기(또는 모드)에서는 음성 인식을 쓸 수 없어요. [⌨️ 글자로 쓰기]를 써 주세요.', true);
+      openType();
+      return;
+    }
+    if (tts && (tts.speaking || tts.pending)) tts.cancel();
+    primeCtx();
+    if (!ttsPrimed) primeTTS();
+
+    hideDraft();
+    $('live').textContent = '';
+    setStatus('처음에는 준비에 2~3초 걸릴 수 있어요.');
+    var lastText = '';
+    var ready = false;
+    var gotError = '';
+    userStopped = false;
+
+    rec = new SR();
+    rec.lang = 'en-US';
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+
+    rec.onaudiostart = function () {
+      if (ready) return;
+      ready = true;
+      setMic('ready');
+      setStatus('지금 말하세요.');
+      beep();
+    };
+    rec.onresult = function (ev) {
+      var t = '';
+      for (var k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript + ' ';
+      lastText = t.replace(/\s+/g, ' ').trim();
+      $('live').textContent = lastText ? '들리는 중: ' + lastText : '';
+    };
+    rec.onerror = function (ev) {
+      if (ev.error === 'aborted') return;
+      gotError = ev.error;
+      setStatus((ERR[ev.error] || '음성 인식에 문제가 생겼어요.') + ' (오류 코드: ' + ev.error + ')', true);
+    };
+    rec.onend = function () {
+      listening = false;
+      clearTimeout(slowTimer); clearTimeout(safetyTimer);
+      setMic('idle');
+      $('live').textContent = '';
+      updateButtons();
+      if (!ready && userStopped) { setStatus('취소했어요.'); return; }
+      if (lastText) { showDraft(lastText); setStatus('맞으면 [보내기], 아니면 [다시 말하기]를 눌러요.'); }
+      else if (!gotError) { setStatus('잘 못 들었어요. 다시 말해 보거나 [⌨️ 글자로 쓰기]를 써 보세요.', true); }
+    };
+
+    listening = true;
+    setMic('starting');
+    updateButtons();
+    try { rec.start(); }
+    catch (e) {
+      listening = false; setMic('idle'); updateButtons();
+      setStatus('마이크를 시작하지 못했어요: ' + e.message, true);
+      return;
+    }
+    var slowTimer = setTimeout(function () {
+      if (listening && !ready) setStatus('준비가 오래 걸려요… 버튼을 한 번 눌러 취소하고 다시 해 보세요.', true);
+    }, 4000);
+    var safetyTimer = setTimeout(function () {
+      if (listening) { userStopped = true; try { rec.stop(); } catch (e) {} }
+    }, 25000);
+  }
+
+  function stopListening() {
+    if (!listening || !rec) return;
+    userStopped = true;
+    try { rec.stop(); } catch (e) { try { rec.abort(); } catch (e2) {} }
+  }
+
+  $('micBtn').addEventListener('click', function () {
+    if (listening) { stopListening(); return; }
+    startListening();
+  });
+  $('retryBtn').addEventListener('click', function () { startListening(); });
+
+  // ---------- 보내기 → 선생님 대답 ----------
+  function sendText(text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text || conv.waiting || listening) return;
+    primeCtx();
+    hideDraft();
+    setStatus('');
+    addMe(text);
+    conv.waiting = true;
+    updateButtons();
+    var thinking = addThinking();
+    setTimeout(function () {
+      thinking.parentNode && thinking.parentNode.removeChild(thinking);
+      var line = nextTeacherLine();
+      addTeacher(line);
+      conv.waiting = false;
+      updateButtons();
+      speak(line, RATE_NORMAL, 'auto');
+    }, THINK_MS);
+  }
+  $('sendBtn').addEventListener('click', function () { sendText($('draftText').textContent); });
+
+  // ---------- 글자로 쓰기 (예비용) ----------
+  function openType() { $('typeBox').hidden = false; $('typeToggle').textContent = '⌨️ 글자 칸 닫기'; }
+  $('typeToggle').addEventListener('click', function () {
+    if ($('typeBox').hidden) { openType(); $('typeInput').focus(); }
+    else { $('typeBox').hidden = true; $('typeToggle').textContent = '⌨️ 글자로 쓰기'; }
+  });
+  $('typeBox').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var v = $('typeInput').value;
+    if (!v.trim()) return;
+    $('typeInput').value = '';
+    $('typeInput').blur();
+    sendText(v);
+  });
+
+  // ---------- 시작 · 처음부터 다시 ----------
+  function beginConversation() {
+    conv = { qi: 0, ack: 0, waiting: false };
+    $('chat').textContent = '';
+    hideDraft();
+    setStatus('');
+    var line = firstLine();
+    addTeacher(line);
+    updateButtons();
+    speak(line, RATE_NORMAL, 'manual'); // 버튼을 누른 순간이라 소리가 나요
+  }
+  $('startBtn').addEventListener('click', function () {
+    primeCtx();
+    ttsPrimed = true; // 지금 바로 말하므로 따로 열 필요 없음
+    $('startBox').hidden = true;
+    $('talkBox').hidden = false;
+    beginConversation();
+  });
+  $('resetBtn').addEventListener('click', function () {
+    if ($('talkBox').hidden) return;
+    if (!window.confirm('대화를 처음부터 다시 할까요? (못 알아들은 문장 목록은 그대로 남아요)')) return;
+    if (tts) tts.cancel();
+    primeCtx();
+    beginConversation();
+  });
+
+  applySubs();
+  renderInfo();
+})();
+</script>
+</body>
+</html>
